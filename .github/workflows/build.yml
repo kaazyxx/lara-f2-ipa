@@ -1,0 +1,32 @@
+name: Build lara-f2 IPA
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Build unsigned
+        run: |
+          xcodebuild -project lara.xcodeproj -scheme lara -configuration Release \
+            -sdk iphoneos -derivedDataPath /tmp/lara_dd build \
+            CODE_SIGNING_ALLOWED=NO 2>&1 | tail -20
+
+      - name: Package IPA
+        run: |
+          rm -rf /tmp/lara_pkg && mkdir -p /tmp/lara_pkg/Payload
+          cp -R /tmp/lara_dd/Build/Products/Release-iphoneos/lara.app /tmp/lara_pkg/Payload/
+          cd /tmp/lara_pkg && zip -qry lara-f2.ipa Payload
+          shasum -a 256 lara-f2.ipa
+          mv lara-f2.ipa $GITHUB_WORKSPACE/
+
+      - name: Upload IPA
+        uses: actions/upload-artifact@v4
+        with:
+          name: lara-f2
+          path: lara-f2.ipa
